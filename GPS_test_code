@@ -1,0 +1,78 @@
+#include <Arduino.h>
+#include <7semi_L89HA.h>
+
+// ESP32-S3 UART pins
+#define GNSS_RX 48
+#define GNSS_TX 47
+
+// GNSS baud rate
+#define GNSS_BAUD 9600
+
+// Hardware UART
+#define GNSS_SERIAL Serial1
+
+// GNSS parser
+L89_GNSS_7semi gnss;
+
+void setup() {
+  Serial.begin(115200);
+
+  // Initialize GNSS UART
+  GNSS_SERIAL.begin(GNSS_BAUD, SERIAL_8N1, GNSS_RX, GNSS_TX);
+
+  Serial.println("\n7semi L89HA GNSS Test");
+  Serial.println("------------------------");
+  Serial.println("Waiting for GNSS data...\n");
+}
+
+void loop() {
+  static String sentence = "";
+
+  while (GNSS_SERIAL.available()) {
+    char c = GNSS_SERIAL.read();
+
+    sentence += c;
+
+    if (c == '\n') {
+      sentence.trim();
+
+      if (gnss.parseSentence(sentence)) {
+        GNSSData data = gnss.getData();
+
+        Serial.println("\n--- GNSS DATA ---");
+
+        Serial.print("Time: ");
+        Serial.print(data.hour);
+        Serial.print(":");
+        Serial.print(data.minute);
+        Serial.print(":");
+        Serial.println(data.second);
+
+        Serial.print("Latitude: ");
+        Serial.println(data.latitude, 6);
+
+        Serial.print("Longitude: ");
+        Serial.println(data.longitude, 6);
+
+        if (data.getAltitude) {
+          Serial.print("Altitude: ");
+          Serial.print(data.altitude);
+          Serial.println(" m");
+        }
+
+        if (data.getDate) {
+          Serial.print("Date: ");
+          Serial.print(data.day);
+          Serial.print("/");
+          Serial.print(data.month);
+          Serial.print("/");
+          Serial.println(data.year);
+        }
+
+        Serial.println("-----------------");
+      }
+
+      sentence = "";
+    }
+  }
+}
